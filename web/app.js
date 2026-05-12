@@ -119,14 +119,24 @@ async function fetchBlobWithTimeout(url, options = {}, timeoutMs = null) {
 
 function plotColor(id) {
   const meta = plotMeta[id];
-  if (meta && meta.color) return meta.color;
-  return PLOT_COLORS[(id - 1) % PLOT_COLORS.length];
+  let color;
+  if (meta && meta.color) {
+    color = meta.color;
+  } else {
+    color = PLOT_COLORS[(id - 1) % PLOT_COLORS.length];
+  }
+  // Convert hex to rgba with 70% opacity
+  const hex = color.replace('#', '');
+  const r = parseInt(hex.substring(0, 2), 16);
+  const g = parseInt(hex.substring(2, 4), 16);
+  const b = parseInt(hex.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, 0.7)`;
 }
 
 function plantColor(name) {
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffff;
-  return `hsl(${h % 360}, 55%, 55%)`;
+  return `hsla(${h % 360}, 55%, 55%, 0.7)`;
 }
 
 function plotName(id) {
@@ -201,6 +211,21 @@ function ensurePlotMeta(id) {
   }
 }
 
+function getShapeTool() {
+  const el = document.querySelector('input[name="shape-tool"]:checked');
+  return el ? el.value : "brush";
+}
+
+function getShapePaint() {
+  const el = document.querySelector('input[name="shape-paint"]:checked');
+  return el ? el.value : "farm";
+}
+
+function getPlotTool() {
+  const el = document.querySelector('input[name="plot-tool"]:checked');
+  return el ? el.value : "brush";
+}
+
 // ===================================================================
 // Server communication
 // ===================================================================
@@ -261,16 +286,12 @@ function showPage(pageId) {
   const page = document.getElementById(pageId);
   if (page) page.classList.add("active");
 
-  // Show file bar on main and later pages
+  // Show file bar on all pages except start
   const fileBar = document.getElementById("file-bar");
-  if (pageId === "page-main") {
-    fileBar.style.display = "flex";
-  } else {
-    fileBar.style.display = "none";
-  }
+  fileBar.style.display = (pageId === "page-start") ? "none" : "flex";
 
   // Render on switch
-  if (pageId === "page-farm-area") renderFarmAreaGrid();
+  if (pageId === "page-farm-area") { syncFarmAreaControls(); renderFarmAreaGrid(); }
   if (pageId === "page-plots") { renderPlotsGrid(); renderPlotLegend(); }
   if (pageId === "page-main") { renderMainGrid(); renderHistoryTree(); }
   if (pageId === "page-suggestions") { renderSuggestionsGrid(); renderPlantSelect(); renderPlantList(); }
@@ -281,10 +302,10 @@ function showPage(pageId) {
 // ===================================================================
 
 function injectIcons() {
-  // Logos
-  for (const id of ["logo-start", "logo-farm-area", "logo-plots", "logo-main"]) {
+  // Logos - use rasterye.svg instead of leaf icon
+  for (const id of ["logo-farm-area", "logo-plots", "logo-main"]) {
     const el = document.getElementById(id);
-    if (el) el.innerHTML = ICONS.leaf;
+    if (el) el.innerHTML = '<img src="/figmaFiles/rasterye.svg" alt="Rasterye" style="width:100%;height:100%;object-fit:contain" />';
   }
   // Button icons
   const iconMap = {
@@ -351,8 +372,9 @@ importFarmFile.addEventListener("change", () => {
 });
 
 newFarmBtn.addEventListener("click", async () => {
-  // Create new grid (start with all invalid, user will paint farm area)
-  const data = await postJson("/api/grid", { width: 10, height: 10, fill: 255 });
+  const w = parseInt(document.getElementById("grid-width").value) || 10;
+  const h = parseInt(document.getElementById("grid-height").value) || 10;
+  const data = await postJson("/api/grid", { width: w, height: h, fill: 255 });
   state.width = data.width;
   state.height = data.height;
   state.cells = data.cells;
@@ -428,6 +450,115 @@ const gridIncrease = document.getElementById("grid-increase");
 const gridDecrease = document.getElementById("grid-decrease");
 const farmAreaProceed = document.getElementById("farm-area-proceed");
 
+// --- Create Grid button ---
+const createGridBtn = document.getElementById("create-grid");
+const gridWidthInput = document.getElementById("grid-width");
+const gridHeightInput = document.getElementById("grid-height");
+
+createGridBtn.addEventListener("click", async () => {
+  const w = parseInt(gridWidthInput.value) || 10;
+  const h = parseInt(gridHeightInput.value) || 10;
+  const data = await postJson("/api/grid", { width: w, height: h, fill: 255 });
+  state.width = data.width;
+  state.height = data.height;
+  state.cells = data.cells;
+  plotMeta = {};
+  renderFarmAreaGrid();
+});
+
+// --- Cell Size slider ---
+const cellSizeSlider = document.getElementById("cell-size");
+
+cellSizeSlider.addEventListener("input", () => {
+  state.cellSize = parseInt(cellSizeSlider.value);
+  // Re-render active grid
+  const activePage = document.querySelector(".page.active");
+  if (activePage) {
+    if (activePage.id === "page-farm-area") renderFarmAreaGrid();
+    else if (activePage.id === "page-plots") renderPlotsGrid();
+  }
+});
+
+// --- Background Image controls ---
+const bgUploadBtn = document.getElementById("bg-upload-btn");
+const bgFileInput = document.getElementById("bg-file-input");
+const bgClearBtn = document.getElementById("bg-clear-btn");
+const bgOpacitySlider = document.getElementById("bg-opacity");
+const bgWidthSlider = document.getElementById("bg-width");
+const bgWidthVal = document.getElementById("bg-width-val");
+
+bgUploadBtn.addEventListener("click", () => bgFileInput.click());
+
+bgFileInput.addEventListener("change", () => {
+  const file = bgFileInput.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    state.bgDataUrl = reader.result;
+    const ext = file.name.split(".").pop() || "png";
+    await postJson("/api/background", { image: reader.result, filename: `background.${ext}` });
+    bgClearBtn.style.display = "inline-flex";
+    renderFarmAreaGrid();
+  };
+  reader.readAsDataURL(file);
+  bgFileInput.value = "";
+});
+
+bgClearBtn.addEventListener("click", async () => {
+  state.bgDataUrl = null;
+  await postJson("/api/background", { image: null });
+  bgClearBtn.style.display = "none";
+  renderFarmAreaGrid();
+});
+
+bgOpacitySlider.addEventListener("input", () => {
+  state.bgOpacity = parseInt(bgOpacitySlider.value);
+  updateBgImage(farmAreaBgImg);
+  updateBgImage(document.getElementById("plots-bg-img"));
+});
+
+bgWidthSlider.addEventListener("input", () => {
+  state.bgImgWidth = parseInt(bgWidthSlider.value);
+  bgWidthVal.textContent = state.bgImgWidth + "px";
+  updateBgImage(farmAreaBgImg);
+  updateBgImage(document.getElementById("plots-bg-img"));
+});
+
+// --- Paste image (Ctrl+V) ---
+document.addEventListener("paste", async (e) => {
+  const activePage = document.querySelector(".page.active");
+  if (!activePage || activePage.id !== "page-farm-area") return;
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (const item of items) {
+    if (item.type.startsWith("image/")) {
+      e.preventDefault();
+      const file = item.getAsFile();
+      const reader = new FileReader();
+      reader.onload = async () => {
+        state.bgDataUrl = reader.result;
+        const ext = file.type.split("/")[1] || "png";
+        await postJson("/api/background", { image: reader.result, filename: `background.${ext}` });
+        bgClearBtn.style.display = "inline-flex";
+        renderFarmAreaGrid();
+      };
+      reader.readAsDataURL(file);
+      break;
+    }
+  }
+});
+
+// --- Sync controls to state ---
+function syncFarmAreaControls() {
+  gridWidthInput.value = state.width || 10;
+  gridHeightInput.value = state.height || 10;
+  cellSizeSlider.value = state.cellSize;
+  bgOpacitySlider.value = state.bgOpacity;
+  bgWidthSlider.value = state.bgImgWidth;
+  bgWidthVal.textContent = state.bgImgWidth + "px";
+  bgClearBtn.style.display = state.bgDataUrl ? "inline-flex" : "none";
+}
+
 function renderFarmAreaGrid() {
   setGridLayout(farmAreaGrid);
   farmAreaGrid.innerHTML = "";
@@ -450,38 +581,52 @@ function renderFarmAreaGrid() {
 farmAreaGrid.addEventListener("pointerdown", (e) => {
   const cell = e.target.closest(".cell");
   if (!cell) return;
-  isPainting = true;
-  activeGrid = "farm-area";
-  farmAreaBrush(cell);
+  const tool = getShapeTool();
+  const paint = getShapePaint();
+  const r = +cell.dataset.row, c = +cell.dataset.col;
+  const paintVal = paint === "farm" ? 0 : 255;
+
+  if (tool === "fill") {
+    // Flood fill
+    const changed = fillRegionLocal(r, c, paintVal);
+    for (const [cr, cc] of changed) queueCell(cr, cc, paintVal);
+    renderFarmAreaGrid();
+    flushPending().catch(() => {});
+  } else {
+    isPainting = true;
+    activeGrid = "farm-area";
+    farmAreaBrush(cell, paintVal);
+  }
 });
 
 farmAreaGrid.addEventListener("pointerover", (e) => {
   if (!isPainting || activeGrid !== "farm-area") return;
   const cell = e.target.closest(".cell");
-  if (cell) farmAreaBrush(cell);
+  if (cell) {
+    const paint = getShapePaint();
+    const paintVal = paint === "farm" ? 0 : 255;
+    farmAreaBrush(cell, paintVal);
+  }
 });
 
-function farmAreaBrush(el) {
+function farmAreaBrush(el, paintVal) {
   const r = +el.dataset.row, c = +el.dataset.col;
   const current = state.cells[r][c];
-  // Toggle: if invalid make farm, if farm make invalid
-  const newVal = current === 255 ? 0 : 255;
-  state.cells[r][c] = newVal;
+  if (current === paintVal) return;
+  state.cells[r][c] = paintVal;
   el.classList.remove("invalid", "farm-cell");
-  el.classList.add(newVal === 255 ? "invalid" : "farm-cell");
-  queueCell(r, c, newVal);
+  el.classList.add(paintVal === 255 ? "invalid" : "farm-cell");
+  queueCell(r, c, paintVal);
 }
 
 gridIncrease.addEventListener("click", async () => {
   const newW = state.width + 1;
   const newH = state.height + 1;
   const data = await postJson("/api/grid", { width: newW, height: newH, fill: 255 });
-  // Preserve existing cells
   const oldCells = state.cells.map(row => [...row]);
   state.width = data.width;
   state.height = data.height;
   state.cells = data.cells;
-  // Copy old data back
   const paintCells = [];
   for (let r = 0; r < Math.min(oldCells.length, state.height); r++) {
     for (let c = 0; c < Math.min(oldCells[r].length, state.width); c++) {
@@ -494,6 +639,7 @@ gridIncrease.addEventListener("click", async () => {
   if (paintCells.length > 0) {
     await postJson("/api/paint", { cells: paintCells });
   }
+  syncFarmAreaControls();
   renderFarmAreaGrid();
 });
 
@@ -518,10 +664,12 @@ gridDecrease.addEventListener("click", async () => {
   if (paintCells.length > 0) {
     await postJson("/api/paint", { cells: paintCells });
   }
+  syncFarmAreaControls();
   renderFarmAreaGrid();
 });
 
-farmAreaProceed.addEventListener("click", () => {
+farmAreaProceed.addEventListener("click", async () => {
+  await flushPending();
   showPage("page-plots");
 });
 
@@ -534,6 +682,8 @@ const plotsBgImg = document.getElementById("plots-bg-img");
 const plotLegend = document.getElementById("plot-legend");
 const addPlotBtn = document.getElementById("add-plot-btn");
 const clearCellBtn = document.getElementById("clear-cell-btn");
+const autoAssignBtn = document.getElementById("auto-assign-btn");
+const backToFarmArea = document.getElementById("back-to-farm-area");
 const plotsProceed = document.getElementById("plots-proceed");
 
 function renderPlotsGrid() {
@@ -554,7 +704,7 @@ function renderPlotsGrid() {
       } else {
         cell.classList.add("plot");
         cell.style.backgroundColor = plotColor(v);
-        cell.textContent = plotName(v).substring(0, 3);
+        cell.textContent = String(v);
         if (v === selectedPlotId) cell.classList.add("plot-selected");
       }
       plotsGrid.appendChild(cell);
@@ -584,7 +734,6 @@ function renderPlotLegend() {
     nameSpan.textContent = plotName(id);
     nameSpan.addEventListener("dblclick", (e) => {
       e.stopPropagation();
-      // Replace with input for renaming
       const input = document.createElement("input");
       input.className = "plot-name-input";
       input.value = plotName(id);
@@ -620,7 +769,6 @@ function renderPlotLegend() {
     plotLegend.innerHTML = '<div style="font-size:12px;color:#636e72;padding:8px">No plots yet. Click "Add New Plot" to start.</div>';
   }
 
-  // Update clear button style
   clearCellBtn.classList.toggle("btn-danger", clearMode);
 }
 
@@ -630,7 +778,6 @@ addPlotBtn.addEventListener("click", () => {
   ensurePlotMeta(nextId);
   selectedPlotId = nextId;
   clearMode = false;
-  // We need at least one cell to show it in the legend, so just select it
   renderPlotLegend();
   renderPlotsGrid();
 });
@@ -641,13 +788,54 @@ clearCellBtn.addEventListener("click", () => {
   renderPlotLegend();
 });
 
+// --- Auto-assign ---
+autoAssignBtn.addEventListener("click", async () => {
+  await flushPending();
+  const data = await postJson("/api/auto-assign", {});
+  state.width = data.width;
+  state.height = data.height;
+  state.cells = data.cells;
+  const plots = getPlotInfo();
+  for (const id of Object.keys(plots)) ensurePlotMeta(Number(id));
+  renderPlotsGrid();
+  renderPlotLegend();
+});
+
+// --- Back to Farm Area ---
+backToFarmArea.addEventListener("click", async () => {
+  await flushPending();
+  showPage("page-farm-area");
+});
+
 // Plot painting
 plotsGrid.addEventListener("pointerdown", (e) => {
   const cell = e.target.closest(".cell");
   if (!cell) return;
-  isPainting = true;
-  activeGrid = "plots";
-  plotsBrush(cell);
+  const r = +cell.dataset.row, c = +cell.dataset.col;
+  const current = state.cells[r][c];
+  if (current === 255) return; // can't paint on non-farm cells
+
+  let v;
+  if (clearMode) {
+    v = 0;
+  } else if (selectedPlotId) {
+    v = selectedPlotId;
+  } else {
+    return;
+  }
+
+  const tool = getPlotTool();
+  if (tool === "fill") {
+    const changed = fillRegionLocal(r, c, v);
+    for (const [cr, cc] of changed) queueCell(cr, cc, v);
+    renderPlotsGrid();
+    renderPlotLegend();
+    flushPending().catch(() => {});
+  } else {
+    isPainting = true;
+    activeGrid = "plots";
+    plotsBrush(cell);
+  }
 });
 
 plotsGrid.addEventListener("pointerover", (e) => {
@@ -659,7 +847,7 @@ plotsGrid.addEventListener("pointerover", (e) => {
 function plotsBrush(el) {
   const r = +el.dataset.row, c = +el.dataset.col;
   const current = state.cells[r][c];
-  if (current === 255) return; // can't paint on non-farm cells
+  if (current === 255) return;
 
   let v;
   if (clearMode) {
@@ -674,7 +862,6 @@ function plotsBrush(el) {
   state.cells[r][c] = v;
   queueCell(r, c, v);
 
-  // Update cell visually
   el.classList.remove("invalid", "unassigned", "plot", "plot-selected");
   el.style.backgroundColor = "";
   el.textContent = "";
@@ -683,7 +870,7 @@ function plotsBrush(el) {
   } else {
     el.classList.add("plot");
     el.style.backgroundColor = plotColor(v);
-    el.textContent = plotName(v).substring(0, 3);
+    el.textContent = String(v);
     if (v === selectedPlotId) el.classList.add("plot-selected");
   }
 }
@@ -702,6 +889,8 @@ const mainGrid = document.getElementById("main-grid");
 const notesContent = document.getElementById("notes-content");
 const historyTree = document.getElementById("history-tree");
 const openSuggestions = document.getElementById("open-suggestions");
+const editFarmBtn = document.getElementById("edit-farm-btn");
+const editPlotsBtn = document.getElementById("edit-plots-btn");
 
 function renderMainGrid(snapshot = null) {
   setGridLayout(mainGrid);
@@ -720,7 +909,6 @@ function renderMainGrid(snapshot = null) {
       } else if (v === 0) {
         cell.classList.add("unassigned");
       } else {
-        // Check if there's a plant in the snapshot
         const plant = snapshot ? snapshot[String(v)] : null;
         if (plant) {
           cell.classList.add("planted");
@@ -730,7 +918,7 @@ function renderMainGrid(snapshot = null) {
         } else {
           cell.classList.add("plot");
           cell.style.backgroundColor = plotColor(v);
-          cell.textContent = plotName(v).substring(0, 3);
+          cell.textContent = String(v);
           cell.title = plotName(v);
         }
 
@@ -757,12 +945,10 @@ function updatePlotNotes(snapshot = null) {
   const id = highlightedPlotId;
   let html = `<strong>${plotName(id)}</strong>`;
 
-  // Count cells
   const plots = getPlotInfo();
   const cellCount = plots[id] || 0;
   html += `<br><span style="color:#636e72">${cellCount} cells</span>`;
 
-  // If there's a plan, show what's planted
   if (currentPlan && currentPlan.timeline && currentPlan.timeline[String(id)]) {
     const entries = currentPlan.timeline[String(id)];
     if (entries.length > 0) {
@@ -776,7 +962,6 @@ function updatePlotNotes(snapshot = null) {
     }
   }
 
-  // Check snapshot for current state
   if (snapshot && snapshot[String(id)]) {
     html += `<br><strong>Currently growing:</strong> ${snapshot[String(id)]}`;
   }
@@ -801,7 +986,6 @@ function renderHistoryTree() {
     const datesEl = document.createElement("div");
     datesEl.className = "history-dates";
 
-    // Collect significant dates from timeline
     const dates = new Set();
     if (plan.timeline) {
       for (const entries of Object.values(plan.timeline)) {
@@ -859,6 +1043,14 @@ openSuggestions.addEventListener("click", () => {
   showPage("page-suggestions");
 });
 
+editFarmBtn.addEventListener("click", () => {
+  showPage("page-farm-area");
+});
+
+editPlotsBtn.addEventListener("click", () => {
+  showPage("page-plots");
+});
+
 // ===================================================================
 // PAGE 5: SUGGESTIONS
 // ===================================================================
@@ -873,6 +1065,13 @@ const plantListEl = document.getElementById("plant-list");
 const runPlannerBtn = document.getElementById("run-planner-btn");
 const planStatusEl = document.getElementById("plan-status");
 const suggestionsGrid = document.getElementById("suggestions-grid");
+const planYearInput = document.getElementById("plan-year");
+const startMonthSelect = document.getElementById("start-month");
+const resultsSection = document.getElementById("results-section");
+const planSummaryEl = document.getElementById("plan-summary");
+const plotTimelinesEl = document.getElementById("plot-timelines");
+const adjacencyEventsEl = document.getElementById("adjacency-events");
+const compatMatrixEl = document.getElementById("compat-matrix");
 
 function renderPlantSelect(filter = "") {
   plantSelect.innerHTML = "";
@@ -970,13 +1169,16 @@ runPlannerBtn.addEventListener("click", async () => {
     planStatusEl.textContent = "Select at least one plant first.";
     return;
   }
+  const year = parseInt(planYearInput.value) || new Date().getFullYear();
+  const startMonth = parseInt(startMonthSelect.value) || 1;
+
   planStatusEl.textContent = "Running planner...";
   runPlannerBtn.disabled = true;
   try {
     currentPlan = await postJson("/api/plan", {
       plants: selectedPlants,
-      year: new Date().getFullYear(),
-      start_month: 1,
+      year: year,
+      start_month: startMonth,
     });
     planStatusEl.textContent = `Score: ${currentPlan.score} | Assigned: ${currentPlan.assigned.length}/${currentPlan.selected_plants.length}`;
     if (currentPlan.unassigned_plants.length > 0) {
@@ -987,12 +1189,125 @@ runPlannerBtn.addEventListener("click", async () => {
     // Update grid with day 0 snapshot
     suggestionsSlider.value = 0;
     updateSuggestionsGrid();
+    // Render full results
+    renderResults(currentPlan);
   } catch (e) {
     planStatusEl.textContent = `Error: ${e.message}`;
   } finally {
     runPlannerBtn.disabled = false;
   }
 });
+
+function renderResults(plan) {
+  resultsSection.style.display = "block";
+
+  // --- Plan Summary ---
+  let summaryHtml = `<strong>Score:</strong> ${plan.score}<br>`;
+  summaryHtml += `<strong>Assigned:</strong> ${plan.assigned.length} plantings across ${Object.keys(plan.timeline || {}).length} plots<br>`;
+  if (plan.unassigned_plants && plan.unassigned_plants.length > 0) {
+    summaryHtml += `<strong>Could not fit:</strong> ${plan.unassigned_plants.join(", ")}<br>`;
+  }
+  summaryHtml += `<strong>Year:</strong> ${plan.year} | <strong>Mode:</strong> ${plan.mode || "bootstrap"}`;
+  planSummaryEl.innerHTML = summaryHtml;
+
+  // --- Plot Timelines ---
+  plotTimelinesEl.innerHTML = "";
+  if (plan.timeline) {
+    const plotIds = Object.keys(plan.timeline).sort((a, b) => +a - +b);
+    for (const pid of plotIds) {
+      const entries = plan.timeline[pid];
+      if (!entries || entries.length === 0) continue;
+      const div = document.createElement("div");
+      div.className = "tl-plot";
+      let heading = `<strong>${plotName(+pid)}</strong>`;
+      div.innerHTML = heading;
+      const ul = document.createElement("ul");
+      for (const e of entries) {
+        const li = document.createElement("li");
+        li.innerHTML = `<span class="plant-chip" style="background:${plantColor(e.plant)}">${e.plant}</span> ` +
+          `<em>${e.start} &rarr; ${e.end} (${e.method})</em>`;
+        ul.appendChild(li);
+      }
+      div.appendChild(ul);
+      plotTimelinesEl.appendChild(div);
+    }
+  }
+
+  // --- Adjacency Events ---
+  adjacencyEventsEl.innerHTML = "";
+  if (plan.adjacency_events && plan.adjacency_events.length > 0) {
+    const ul = document.createElement("ul");
+    for (const ev of plan.adjacency_events) {
+      const li = document.createElement("li");
+      const score = ev.compatibility;
+      if (score > 0) li.className = "compat";
+      else if (score < 0) li.className = "incompat";
+      else li.className = "neutral";
+      li.innerHTML = `<strong>${plotName(ev.plot_a)}</strong> ${ev.plant_a} ` +
+        `&harr; <strong>${plotName(ev.plot_b)}</strong> ${ev.plant_b} ` +
+        `<em>(${ev.overlap_start} to ${ev.overlap_end})</em> ` +
+        `<strong>${score > 0 ? "+" : ""}${score}</strong>`;
+      ul.appendChild(li);
+    }
+    adjacencyEventsEl.appendChild(ul);
+  } else {
+    adjacencyEventsEl.innerHTML = '<div style="font-size:12px;color:#636e72">No adjacency interactions found.</div>';
+  }
+
+  // --- Compatibility Matrix ---
+  compatMatrixEl.innerHTML = "";
+  if (plan.compatibility_matrix) {
+    const cm = plan.compatibility_matrix;
+    const plants = cm.plants;
+    const scores = cm.scores;
+    const table = document.createElement("table");
+    table.className = "matrix";
+
+    // Header row
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    hr.appendChild(document.createElement("th")); // empty corner
+    for (const p of plants) {
+      const th = document.createElement("th");
+      th.textContent = p.substring(0, 8);
+      th.title = p;
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    // Body
+    const tbody = document.createElement("tbody");
+    for (let i = 0; i < plants.length; i++) {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.textContent = plants[i].substring(0, 8);
+      th.title = plants[i];
+      tr.appendChild(th);
+      for (let j = 0; j < plants.length; j++) {
+        const td = document.createElement("td");
+        const s = scores[i][j];
+        if (i === j) {
+          td.className = "self";
+          td.textContent = "-";
+        } else if (s > 0) {
+          td.className = "compat";
+          td.textContent = `+${s}`;
+        } else if (s < 0) {
+          td.className = "incompat";
+          td.textContent = String(s);
+        } else {
+          td.className = "neutral";
+          td.textContent = "0";
+        }
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    compatMatrixEl.appendChild(table);
+  }
+}
 
 function renderSuggestionsGrid() {
   updateSuggestionsGrid();
@@ -1002,7 +1317,7 @@ function updateSuggestionsGrid() {
   setGridLayout(suggestionsGrid);
   suggestionsGrid.innerHTML = "";
 
-  const year = currentPlan ? currentPlan.year : new Date().getFullYear();
+  const year = currentPlan ? currentPlan.year : (parseInt(planYearInput.value) || new Date().getFullYear());
   const d = dayToDate(+suggestionsSlider.value, year);
   suggestionsDate.textContent = fmtDate(d);
 
@@ -1035,7 +1350,7 @@ function updateSuggestionsGrid() {
         } else {
           cell.classList.add("plot-empty");
           cell.style.backgroundColor = "";
-          cell.textContent = plotName(v).substring(0, 3);
+          cell.textContent = String(v);
           cell.title = `${plotName(v)}: empty`;
         }
       }
@@ -1061,7 +1376,6 @@ window.addEventListener("pointerup", () => {
     isPainting = false;
     activeGrid = null;
     flushPending().catch(() => {});
-    // Refresh plot legend counts
     const activePage = document.querySelector(".page.active");
     if (activePage && activePage.id === "page-plots") {
       renderPlotLegend();
@@ -1166,16 +1480,31 @@ uploadFarmInput.addEventListener("change", async () => {
     }
   } catch {}
 
-  // If there's existing data (plots), go to main page
+  // Pre-populate some default plants if none selected
+  if (selectedPlants.length === 0) {
+    const defaults = ["Tomatoes", "Lettuce", "Radish", "Cucumbers", "Corn", "Onions"];
+    for (const p of defaults) {
+      if (availablePlants.includes(p)) selectedPlants.push(p);
+    }
+  }
+
+  // Always show start page, but offer resume if there's existing data
   const plots = getPlotInfo();
   const hasFarmCells = state.cells.some(row => row.some(v => v !== 255));
   const hasPlots = Object.keys(plots).length > 0;
 
-  if (hasPlots) {
-    showPage("page-main");
-  } else if (hasFarmCells) {
-    showPage("page-plots");
-  } else {
-    showPage("page-start");
+  if (hasPlots || hasFarmCells) {
+    const resumeRow = document.getElementById("resume-row");
+    const resumeBtn = document.getElementById("resume-farm-btn");
+    resumeRow.style.display = "";
+    resumeBtn.addEventListener("click", () => {
+      if (hasPlots) {
+        showPage("page-main");
+      } else {
+        showPage("page-plots");
+      }
+    });
   }
+
+  showPage("page-start");
 })();

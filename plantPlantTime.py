@@ -70,7 +70,7 @@ planting_data = {
         "transplant": [],
         "direct_sow": [5.5, 6.5]  # Mid-May to Mid-Jun
     },
-    "Cucumber": {
+    "Cucumbers": {
         "start": [4.5, 5.5],      # Mid-Apr to Mid-May
         "transplant": [5.5, 6.5], # Mid-May to Mid-Jun
         "direct_sow": [5.5, 6.5]  # Mid-May to Mid-Jun

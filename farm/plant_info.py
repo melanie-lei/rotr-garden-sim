@@ -26,7 +26,7 @@ growth_durations: dict[str, int] = {
     "Celery": 100,
     "Collards": 70,
     "Corn": 85,
-    "Cucumber": 65,
+    "Cucumbers": 65,
     "Eggplant": 80,
     "Fennel": 70,
     "Garlic": 240,
