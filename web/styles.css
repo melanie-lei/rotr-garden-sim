@@ -1,21 +1,24 @@
 /* ==========================================================================
-   Farm Planner – Figma-inspired design system
+   Farm Planner – RASTERYE Figma design system
    ==========================================================================
-   Outline colour: #679436
-   Plot default colours: #F3534A #FF853E #FFBB3E #3A8844 #43A1BC #A06EBF #F9A5D7
+   Primary green: #408E53   Accent orange: #FFBB3E
+   Plot default colours: #F3534A #FF853E #FFBB3E #3A8844 #43A1BC #9068A9 #F9A5D7
    ========================================================================== */
 
 :root {
-  --green: #679436;
-  --green-light: #8ab556;
-  --green-dark: #4e7228;
-  --bg: #FAFAF5;
+  --green: #408E53;
+  --green-light: #5BA86C;
+  --green-dark: #2F6E3F;
+  --orange: #FFBB3E;
+  --orange-dark: #F0A81F;
+  --bg: #ffffff;
   --surface: #ffffff;
   --text: #2D3436;
-  --text-secondary: #636e72;
-  --border: #d5ddd0;
-  --border-green: #679436;
-  --radius: 12px;
+  --text-secondary: #6b7770;
+  --cell: #E5E5E5;
+  --border: #cfe3d4;
+  --border-green: #408E53;
+  --radius: 10px;
   --radius-sm: 8px;
   --shadow: 0 4px 20px rgba(0,0,0,0.08);
   --shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
@@ -76,7 +79,7 @@ body { overflow: hidden; }
   transition: all 0.15s ease;
   white-space: nowrap;
 }
-.btn:hover { background: #f0f7e8; }
+.btn:hover { background: #eaf6ee; }
 
 .btn-primary {
   background: var(--green);
@@ -92,12 +95,23 @@ body { overflow: hidden; }
   cursor: default;
 }
 
+/* Orange CTA — the "start"/proceed action from the Figma design */
+.btn-accent {
+  background: var(--orange);
+  color: var(--text);
+  border-color: var(--orange);
+}
+.btn-accent:hover {
+  background: var(--orange-dark);
+  border-color: var(--orange-dark);
+}
+
 .btn-outline {
   background: transparent;
   color: var(--green);
   border-color: var(--green);
 }
-.btn-outline:hover { background: #f0f7e8; }
+.btn-outline:hover { background: #eaf6ee; }
 
 .btn-icon-only {
   width: 44px;
@@ -128,6 +142,13 @@ body { overflow: hidden; }
   padding: 12px 28px;
   font-size: 15px;
   border-radius: var(--radius);
+  background: var(--orange);
+  color: var(--text);
+  border-color: var(--orange);
+}
+.btn-proceed:hover {
+  background: var(--orange-dark);
+  border-color: var(--orange-dark);
 }
 
 .btn-icon {
@@ -368,7 +389,7 @@ body { overflow: hidden; }
   padding: 0;
   border-radius: var(--radius);
   width: fit-content;
-  border: 2px solid var(--border-green);
+  border: none;
 }
 
 .cell {
@@ -380,11 +401,11 @@ body { overflow: hidden; }
   font-size: 10px;
   font-weight: 600;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.6);
+  background: rgba(229, 229, 229, 0.9);
   user-select: none;
   cursor: pointer;
   transition: background 0.1s;
-  border: 1px solid rgba(103, 148, 54, 0.15);
+  border: none;
 }
 .cell:hover {
   outline: 2px solid var(--green);
@@ -473,10 +494,10 @@ body { overflow: hidden; }
   font-weight: 500;
   transition: all 0.1s;
 }
-.plot-legend-item:hover { background: #f0f7e8; }
+.plot-legend-item:hover { background: #eaf6ee; }
 .plot-legend-item.selected {
   border-color: var(--green);
-  background: #e8f5e0;
+  background: #e0f1e6;
 }
 
 .plot-swatch {
@@ -567,7 +588,7 @@ body { overflow: hidden; }
   border-radius: var(--radius-sm);
   display: flex; align-items: center; gap: 6px;
 }
-.history-year:hover { background: #f0f7e8; }
+.history-year:hover { background: #eaf6ee; }
 .history-year .arrow {
   font-size: 10px; transition: transform 0.2s;
 }
@@ -582,9 +603,9 @@ body { overflow: hidden; }
   border-radius: var(--radius-sm);
   cursor: pointer; color: var(--text-secondary);
 }
-.history-date-item:hover { background: #f0f7e8; color: var(--text); }
+.history-date-item:hover { background: #eaf6ee; color: var(--text); }
 .history-date-item.active {
-  background: #e8f5e0; color: var(--green-dark); font-weight: 600;
+  background: #e0f1e6; color: var(--green-dark); font-weight: 600;
 }
 
 .main-grid-area {
@@ -638,7 +659,7 @@ body { overflow: hidden; }
 .slider-date {
   font-size: 14px; font-weight: 700; color: var(--green-dark);
   min-width: 80px; text-align: center;
-  padding: 6px 12px; background: #f0f7e8;
+  padding: 6px 12px; background: #eaf6ee;
   border-radius: var(--radius-sm);
 }
 
@@ -717,7 +738,7 @@ body { overflow: hidden; }
   transition: all 0.1s;
 }
 .plant-item:active { cursor: grabbing; }
-.plant-item.drag-over { border-color: var(--green); background: #e8f5e0; }
+.plant-item.drag-over { border-color: var(--green); background: #e0f1e6; }
 .plant-item .plant-rank {
   font-size: 11px; color: var(--text-secondary); min-width: 16px;
 }
@@ -780,7 +801,7 @@ body { overflow: hidden; }
   padding: 6px 10px; border-radius: var(--radius-sm);
   font-size: 12px; border: 1px solid var(--border);
 }
-#adjacency-events li.compat { background: #e8f5e4; border-color: #b4d9a8; }
+#adjacency-events li.compat { background: #e0f1e6; border-color: #a8d4b4; }
 #adjacency-events li.incompat { background: #fde8e4; border-color: #e8b4a8; }
 #adjacency-events li.neutral { background: #f5f1e8; }
 
@@ -796,7 +817,7 @@ body { overflow: hidden; }
   background: var(--bg); font-weight: 600; color: var(--text);
 }
 .matrix td.self { background: #eee; color: #aaa; }
-.matrix td.compat { background: #ddf3d5; color: #2e6a1e; font-weight: 600; }
+.matrix td.compat { background: #d6efdd; color: #2F6E3F; font-weight: 600; }
 .matrix td.incompat { background: #fcddd7; color: #8b3a20; font-weight: 600; }
 .matrix td.neutral { background: #fff; color: #888; }
 
@@ -809,6 +830,31 @@ body { overflow: hidden; }
   background: var(--surface); border: 2px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow);
   z-index: 100;
+}
+
+/* =====================================================================
+   Figma panel headers — green title with a chevron (Notes / Year /
+   Plot Colours panels in the design)
+   ===================================================================== */
+
+.notes-title,
+.history-title,
+.sidebar-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--green);
+  border-bottom: 1.5px solid var(--green);
+  padding-bottom: 8px;
+}
+.notes-title::after,
+.history-title::after,
+.sidebar-title::after {
+  content: "\203A"; /* › */
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--green);
 }
 
 /* =====================================================================

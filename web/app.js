@@ -4,7 +4,7 @@
 
 const ICONS = {
   leaf: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M6.8291 17.0806C13.9002 21.3232 19.557 15.6663 18.8499 5.0598C8.24352 4.35269 2.58692 10.0097 6.8291 17.0806ZM6.8291 17.0806C6.82902 17.0805 6.82918 17.0807 6.8291 17.0806ZM6.8291 17.0806L5 18.909M6.8291 17.0806L10.6569 13.2522" stroke="#679436" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.8291 17.0806C13.9002 21.3232 19.557 15.6663 18.8499 5.0598C8.24352 4.35269 2.58692 10.0097 6.8291 17.0806ZM6.8291 17.0806C6.82902 17.0805 6.82918 17.0807 6.8291 17.0806ZM6.8291 17.0806L5 18.909M6.8291 17.0806L10.6569 13.2522" stroke="#408E53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
   plus: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M8 12H12M12 12H16M12 12V16M12 12V8M4 16.8V7.2C4 6.08 4 5.52 4.218 5.092C4.41 4.715 4.715 4.41 5.092 4.218C5.52 4 6.08 4 7.2 4H16.8C17.92 4 18.48 4 18.908 4.218C19.284 4.41 19.59 4.715 19.782 5.092C20 5.52 20 6.08 20 7.2V16.8C20 17.92 20 18.48 19.782 18.908C19.59 19.284 19.284 19.59 18.908 19.782C18.48 20 17.92 20 16.8 20H7.2C6.08 20 5.52 20 5.092 19.782C4.715 19.59 4.41 19.284 4.218 18.908C4 18.48 4 17.92 4 16.8Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -16,14 +16,14 @@ const ICONS = {
     <path d="M6 12L10.243 16.243L18.727 7.757" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
   search: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M15 15L21 21M10 17C6.134 17 3 13.866 3 10C3 6.134 6.134 3 10 3C13.866 3 17 6.134 17 10C17 13.866 13.866 17 10 17Z" stroke="#679436" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M15 15L21 21M10 17C6.134 17 3 13.866 3 10C3 6.134 6.134 3 10 3C13.866 3 17 6.134 17 10C17 13.866 13.866 17 10 17Z" stroke="#408E53" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>`,
 };
 
 // Default plot colours from Figma spec
 const PLOT_COLORS = [
   "#F3534A", "#FF853E", "#FFBB3E", "#3A8844",
-  "#43A1BC", "#A06EBF", "#F9A5D7",
+  "#43A1BC", "#9068A9", "#F9A5D7",
 ];
 
 // ===================================================================
@@ -1323,7 +1323,7 @@ function updateSuggestionsGrid() {
 
   // Update slider gradient (green for past, black for future)
   const pct = (suggestionsSlider.value / 364) * 100;
-  suggestionsSlider.style.background = `linear-gradient(to right, #679436 0%, #679436 ${pct}%, #222 ${pct}%, #222 100%)`;
+  suggestionsSlider.style.background = `linear-gradient(to right, #408E53 0%, #408E53 ${pct}%, #222 ${pct}%, #222 100%)`;
 
   let snap = null;
   if (currentPlan && currentPlan.timeline) {
