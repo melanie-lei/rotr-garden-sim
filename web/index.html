@@ -7,42 +7,51 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=figma-align-8" />
   </head>
   <body>
 
     <!-- ==================== PAGE 1: START ==================== -->
     <div id="page-start" class="page active">
-      <div class="start-center">
-        <div class="logo-large" id="logo-start"><img src="/figmaFiles/rasterye.svg" alt="Farm Planner" style="width:100%;height:100%;object-fit:contain" /></div>
-        <h1 class="start-title">Farm Planner</h1>
-        <div class="start-actions">
-          <div id="resume-row" class="start-row" style="display:none">
-            <button id="resume-farm-btn" class="btn btn-primary btn-proceed" style="width:100%">
-              Resume Last Farm
-            </button>
-          </div>
-          <div class="start-row">
-            <label class="file-input-label" id="new-farm-label">
-              <span class="file-input-text">Choose farm image...</span>
+      <div class="start-screen">
+        <div class="start-logo" id="logo-start"><img src="/figmaFiles/rasterye.svg" alt="RASTERYE" /></div>
+
+        <div class="start-sections">
+          <section class="start-section">
+            <div class="start-section-text">
+              <h2 class="start-section-title">New Farm</h2>
+              <p class="start-section-desc">Upload birds-eye view of farm to generate your farm and start planting!</p>
+            </div>
+            <label class="upload-btn" id="new-farm-label">
+              <span class="file-input-text">Upload from computer</span>
+              <span class="btn-icon" id="icon-create"></span>
               <input type="file" id="new-farm-image" accept="image/*" hidden />
             </label>
-            <button id="new-farm-btn" class="btn btn-primary">
-              <span class="btn-icon" id="icon-create"></span>
-              Create New Farm
-            </button>
-          </div>
-          <div class="start-row">
-            <label class="file-input-label" id="import-farm-label">
-              <span class="file-input-text">Choose .farm file...</span>
+          </section>
+
+          <section class="start-section">
+            <div class="start-section-text">
+              <h2 class="start-section-title">Import Data</h2>
+              <p class="start-section-desc">Import data from an old farm to start off where you left off!</p>
+            </div>
+            <label class="upload-btn" id="import-farm-label">
+              <span class="file-input-text">Upload from computer</span>
+              <span class="btn-icon" id="icon-import"></span>
               <input type="file" id="import-farm-file" accept=".farm" hidden />
             </label>
-            <button id="import-farm-btn" class="btn btn-outline">
-              <span class="btn-icon" id="icon-import"></span>
-              Import Farm
-            </button>
-          </div>
+          </section>
         </div>
+
+        <div class="start-footer">
+          <div id="resume-row" class="start-row" style="display:none">
+            <button id="resume-farm-btn" class="btn btn-outline btn-sm">Resume Last Farm</button>
+          </div>
+          <button id="start-btn" class="btn btn-proceed">start</button>
+        </div>
+
+        <!-- legacy action triggers, kept so existing handlers stay bound; driven by #start-btn -->
+        <button id="new-farm-btn" hidden></button>
+        <button id="import-farm-btn" hidden></button>
       </div>
     </div>
 
@@ -55,11 +64,16 @@
       <div class="page-body farm-area-body">
         <!-- Left: controls sidebar -->
         <div class="farm-area-sidebar">
+          <h2 class="sidebar-title">Farm Area</h2>
           <div class="control-group">
             <h3 class="control-label">Grid Size</h3>
             <div class="row">
               <label class="inline-label">W <input id="grid-width" type="number" min="1" value="10" class="input-sm" /></label>
               <label class="inline-label">H <input id="grid-height" type="number" min="1" value="10" class="input-sm" /></label>
+              <span class="grid-stepper" aria-label="Adjust grid size">
+                <button id="grid-decrease" class="btn btn-icon-only btn-grid-step" title="Decrease grid size" type="button">&#x2212;</button>
+                <button id="grid-increase" class="btn btn-icon-only btn-grid-step" title="Increase grid size" type="button">+</button>
+              </span>
               <button id="create-grid" class="btn btn-sm btn-primary">Create</button>
             </div>
           </div>
@@ -84,7 +98,7 @@
             <input id="bg-file-input" type="file" accept="image/*" hidden />
             <button id="bg-clear-btn" class="btn btn-sm btn-danger" style="display:none">Remove</button>
             <div class="hint">Or paste an image (Ctrl+V)</div>
-            <label class="range-label">Opacity <input id="bg-opacity" type="range" min="0" max="100" value="30" class="range-input" /></label>
+            <label class="range-label">Grid Opacity <input id="bg-opacity" type="range" min="0" max="100" value="30" class="range-input" /></label>
             <label class="range-label">Width <input id="bg-width" type="range" min="50" max="2000" value="400" class="range-input" /> <span id="bg-width-val">400px</span></label>
           </div>
         </div>
@@ -97,10 +111,7 @@
         </div>
       </div>
       <div class="page-bottom">
-        <div class="bottom-left">
-          <button id="grid-decrease" class="btn btn-icon-only" title="Decrease grid size">&#x2212;</button>
-          <button id="grid-increase" class="btn btn-icon-only" title="Increase grid size">+</button>
-        </div>
+        <div class="bottom-left"></div>
         <div class="bottom-right">
           <button id="farm-area-proceed" class="btn btn-primary btn-proceed">
             Proceed
@@ -119,21 +130,20 @@
       </div>
       <div class="page-body plots-body">
         <div class="plots-sidebar">
-          <h2 class="sidebar-title">Legend</h2>
+          <h2 class="sidebar-title">Plot Colours</h2>
           <div id="plot-legend" class="plot-legend"></div>
           <div class="plots-buttons">
             <button id="add-plot-btn" class="btn btn-primary">
               <span class="btn-icon" id="icon-add-plot"></span>
               Add New Plot
             </button>
-            <button id="clear-cell-btn" class="btn btn-outline">Clear Cell</button>
-            <button id="auto-assign-btn" class="btn btn-sm btn-outline">Auto-Assign Unassigned</button>
           </div>
           <div class="control-group" style="margin-top:8px">
             <h3 class="control-label">Paint Tool</h3>
             <div class="row">
               <label class="radio-label"><input type="radio" name="plot-tool" value="brush" checked /> Brush</label>
               <label class="radio-label"><input type="radio" name="plot-tool" value="fill" /> Fill</label>
+              <label class="radio-label"><input type="radio" name="plot-tool" value="clear" /> Clear Cell</label>
             </div>
           </div>
           <div id="plot-paint-hint" class="hint">Select a plot, then paint on cells.</div>
@@ -159,11 +169,6 @@
     <!-- ==================== PAGE 4: MAIN PAGE ==================== -->
     <div id="page-main" class="page">
       <div class="main-layout">
-        <!-- Top left: notes -->
-        <div class="main-notes" id="main-notes">
-          <h3 class="notes-title">Plot Info</h3>
-          <div id="notes-content" class="notes-content">Select a plot to view details.</div>
-        </div>
         <!-- Top right: suggestions button + edit buttons -->
         <div class="main-top-right">
           <button id="edit-farm-btn" class="btn btn-sm btn-outline">Edit Farm</button>
@@ -173,10 +178,21 @@
             Suggestions
           </button>
         </div>
-        <!-- Left sidebar: history -->
+        <!-- Left sidebar: Plot Info + Planting History -->
         <div class="main-sidebar">
+          <div class="main-notes" id="main-notes">
+            <h3 class="notes-title">Plot Info</h3>
+            <div class="main-bg-controls" id="main-bg-controls" hidden>
+              <button id="main-bg-toggle" class="btn btn-sm btn-outline" type="button">Show Background</button>
+              <label id="main-bg-opacity-row" class="range-label main-bg-opacity-row" hidden>
+                Opacity
+                <input id="main-bg-opacity" type="range" min="0" max="100" value="40" class="range-input" />
+              </label>
+            </div>
+            <div id="notes-content" class="notes-content">Select a plot to view details.</div>
+          </div>
           <div class="history-panel" id="history-panel">
-            <h3 class="history-title">Planting History</h3>
+            <h3 class="history-title">Year</h3>
             <div id="history-tree" class="history-tree"></div>
           </div>
         </div>
@@ -184,6 +200,7 @@
         <div class="main-grid-area">
           <div class="grid-stage" id="main-stage">
             <div class="grid-wrap" id="main-grid-wrap">
+              <img id="main-bg-img" class="grid-bg" />
               <div id="main-grid" class="grid"></div>
             </div>
           </div>
@@ -273,6 +290,19 @@
       <span id="file-status" class="hint"></span>
     </div>
 
-    <script src="app.js"></script>
+    <div class="figma-corner-mark" aria-hidden="true">
+      <img src="rye-mark.svg?v=figma-align-7" alt="" />
+    </div>
+
+    <div class="figma-tool-stack" aria-label="Canvas tools">
+      <button id="tool-zoom-in" class="figma-tool" type="button" title="Zoom in">⌕</button>
+      <button id="tool-zoom-out" class="figma-tool" type="button" title="Zoom out">⌔</button>
+      <button id="tool-preview" class="figma-tool" type="button" title="Preview">◎</button>
+      <button id="tool-edit" class="figma-tool" type="button" title="Edit">✎</button>
+      <button id="tool-layers" class="figma-tool" type="button" title="Eraser">⌫</button>
+      <button id="tool-download" class="figma-tool" type="button" title="Download">↓</button>
+    </div>
+
+    <script src="app.js?v=figma-align-8"></script>
   </body>
 </html>

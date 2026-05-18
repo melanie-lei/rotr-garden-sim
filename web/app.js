@@ -38,12 +38,25 @@ const state = {
   bgDataUrl: null,
   bgOpacity: 40,
   bgImgWidth: 500,
+  mainBgVisible: false,
 };
 
 // Plot metadata (id -> { name, color })
 let plotMeta = {};
 let selectedPlotId = null;
-let clearMode = false;
+
+// Clear mode is driven by the "Clear Cell" option in the Paint Tool group.
+function isClearMode() {
+  return getPlotTool() === "clear";
+}
+// Switch the paint tool back to Brush if Clear is currently active.
+function resetClearTool() {
+  const clearRadio = document.querySelector('input[name="plot-tool"][value="clear"]');
+  if (clearRadio && clearRadio.checked) {
+    const brush = document.querySelector('input[name="plot-tool"][value="brush"]');
+    if (brush) brush.checked = true;
+  }
+}
 
 // Paint state
 let isPainting = false;
@@ -286,9 +299,9 @@ function showPage(pageId) {
   const page = document.getElementById(pageId);
   if (page) page.classList.add("active");
 
-  // Show file bar on all pages except start
+  // Show .farm import/export once a working grid exists.
   const fileBar = document.getElementById("file-bar");
-  fileBar.style.display = (pageId === "page-start") ? "none" : "flex";
+  fileBar.style.display = (pageId === "page-start" || !state.width || !state.height) ? "none" : "flex";
 
   // Render on switch
   if (pageId === "page-farm-area") { syncFarmAreaControls(); renderFarmAreaGrid(); }
@@ -309,7 +322,7 @@ function injectIcons() {
   }
   // Button icons
   const iconMap = {
-    "icon-create": ICONS.plus,
+    "icon-create": ICONS.upload,
     "icon-import": ICONS.upload,
     "icon-proceed-area": ICONS.check,
     "icon-proceed-plots": ICONS.check,
@@ -333,15 +346,30 @@ function setGridLayout(gridEl) {
 }
 
 function updateBgImage(imgEl) {
+  if (!imgEl) return;
   if (state.bgDataUrl) {
     imgEl.src = state.bgDataUrl;
     imgEl.style.display = "block";
-    imgEl.style.opacity = state.bgOpacity / 100;
+    imgEl.style.opacity = 1;
     imgEl.style.width = state.bgImgWidth + "px";
     imgEl.style.height = "auto";
   } else {
     imgEl.style.display = "none";
   }
+}
+
+function updateGridCellOpacity(gridEl) {
+  if (!gridEl) return;
+  const opacity = state.bgDataUrl ? Math.max(0.08, state.bgOpacity / 100) : 1;
+  gridEl.style.setProperty("--cell-opacity", String(opacity));
+}
+
+function hasFarmCells() {
+  return state.cells.some(row => row.some(v => v !== 255));
+}
+
+function hasPlotCells() {
+  return Object.keys(getPlotInfo()).length > 0;
 }
 
 // ===================================================================
@@ -378,6 +406,7 @@ newFarmBtn.addEventListener("click", async () => {
   state.width = data.width;
   state.height = data.height;
   state.cells = data.cells;
+  state.mainBgVisible = false;
   plotMeta = {};
 
   // Upload background image if provided
@@ -417,6 +446,7 @@ importFarmBtn.addEventListener("click", async () => {
       if (meta.cellSize) state.cellSize = meta.cellSize;
       if (meta.bgOpacity !== undefined) state.bgOpacity = meta.bgOpacity;
       if (meta.bgImgWidth) state.bgImgWidth = meta.bgImgWidth;
+      if (meta.mainBgVisible !== undefined) state.mainBgVisible = meta.mainBgVisible;
       if (meta.selectedPlants) selectedPlants = meta.selectedPlants;
       if (meta.selectedPlotId) selectedPlotId = meta.selectedPlotId;
       if (meta.plotMeta) plotMeta = meta.plotMeta;
@@ -440,6 +470,16 @@ importFarmBtn.addEventListener("click", async () => {
   reader.readAsDataURL(file);
 });
 
+// Single orange "start" CTA drives whichever flow has a file chosen
+// (import a .farm if one was picked, otherwise create a new farm).
+const startBtn = document.getElementById("start-btn");
+if (startBtn) {
+  startBtn.addEventListener("click", () => {
+    if (importFarmFile.files[0]) importFarmBtn.click();
+    else newFarmBtn.click();
+  });
+}
+
 // ===================================================================
 // PAGE 2: FARM AREA SELECTION
 // ===================================================================
@@ -462,6 +502,7 @@ createGridBtn.addEventListener("click", async () => {
   state.width = data.width;
   state.height = data.height;
   state.cells = data.cells;
+  state.mainBgVisible = false;
   plotMeta = {};
   renderFarmAreaGrid();
 });
@@ -506,6 +547,7 @@ bgFileInput.addEventListener("change", () => {
 
 bgClearBtn.addEventListener("click", async () => {
   state.bgDataUrl = null;
+  state.mainBgVisible = false;
   await postJson("/api/background", { image: null });
   bgClearBtn.style.display = "none";
   renderFarmAreaGrid();
@@ -515,6 +557,9 @@ bgOpacitySlider.addEventListener("input", () => {
   state.bgOpacity = parseInt(bgOpacitySlider.value);
   updateBgImage(farmAreaBgImg);
   updateBgImage(document.getElementById("plots-bg-img"));
+  updateGridCellOpacity(farmAreaGrid);
+  updateGridCellOpacity(document.getElementById("plots-grid"));
+  syncMainBackgroundControls();
 });
 
 bgWidthSlider.addEventListener("input", () => {
@@ -522,6 +567,7 @@ bgWidthSlider.addEventListener("input", () => {
   bgWidthVal.textContent = state.bgImgWidth + "px";
   updateBgImage(farmAreaBgImg);
   updateBgImage(document.getElementById("plots-bg-img"));
+  syncMainBackgroundControls();
 });
 
 // --- Paste image (Ctrl+V) ---
@@ -561,6 +607,7 @@ function syncFarmAreaControls() {
 
 function renderFarmAreaGrid() {
   setGridLayout(farmAreaGrid);
+  updateGridCellOpacity(farmAreaGrid);
   farmAreaGrid.innerHTML = "";
   for (let r = 0; r < state.height; r++) {
     for (let c = 0; c < state.width; c++) {
@@ -681,13 +728,12 @@ const plotsGrid = document.getElementById("plots-grid");
 const plotsBgImg = document.getElementById("plots-bg-img");
 const plotLegend = document.getElementById("plot-legend");
 const addPlotBtn = document.getElementById("add-plot-btn");
-const clearCellBtn = document.getElementById("clear-cell-btn");
-const autoAssignBtn = document.getElementById("auto-assign-btn");
 const backToFarmArea = document.getElementById("back-to-farm-area");
 const plotsProceed = document.getElementById("plots-proceed");
 
 function renderPlotsGrid() {
   setGridLayout(plotsGrid);
+  updateGridCellOpacity(plotsGrid);
   plotsGrid.innerHTML = "";
   for (let r = 0; r < state.height; r++) {
     for (let c = 0; c < state.width; c++) {
@@ -722,7 +768,7 @@ function renderPlotLegend() {
     ensurePlotMeta(id);
     const item = document.createElement("div");
     item.className = "plot-legend-item";
-    if (!clearMode && id === selectedPlotId) item.classList.add("selected");
+    if (!isClearMode() && id === selectedPlotId) item.classList.add("selected");
 
     const swatch = document.createElement("div");
     swatch.className = "plot-swatch";
@@ -756,7 +802,7 @@ function renderPlotLegend() {
     item.appendChild(countEl);
 
     item.addEventListener("click", () => {
-      clearMode = false;
+      resetClearTool();
       selectedPlotId = id;
       renderPlotLegend();
       renderPlotsGrid();
@@ -768,8 +814,6 @@ function renderPlotLegend() {
   if (ids.length === 0) {
     plotLegend.innerHTML = '<div style="font-size:12px;color:#636e72;padding:8px">No plots yet. Click "Add New Plot" to start.</div>';
   }
-
-  clearCellBtn.classList.toggle("btn-danger", clearMode);
 }
 
 addPlotBtn.addEventListener("click", () => {
@@ -777,28 +821,19 @@ addPlotBtn.addEventListener("click", () => {
   if (!nextId) return;
   ensurePlotMeta(nextId);
   selectedPlotId = nextId;
-  clearMode = false;
+  resetClearTool();
   renderPlotLegend();
   renderPlotsGrid();
 });
 
-clearCellBtn.addEventListener("click", () => {
-  clearMode = !clearMode;
-  if (clearMode) selectedPlotId = null;
-  renderPlotLegend();
-});
-
-// --- Auto-assign ---
-autoAssignBtn.addEventListener("click", async () => {
-  await flushPending();
-  const data = await postJson("/api/auto-assign", {});
-  state.width = data.width;
-  state.height = data.height;
-  state.cells = data.cells;
-  const plots = getPlotInfo();
-  for (const id of Object.keys(plots)) ensurePlotMeta(Number(id));
-  renderPlotsGrid();
-  renderPlotLegend();
+// "Clear Cell" is a paint-tool option alongside Brush/Fill. Switching tools
+// updates the clear state and deselects any plot when entering Clear mode.
+document.querySelectorAll('input[name="plot-tool"]').forEach((radio) => {
+  radio.addEventListener("change", () => {
+    if (isClearMode()) selectedPlotId = null;
+    renderPlotLegend();
+    renderPlotsGrid();
+  });
 });
 
 // --- Back to Farm Area ---
@@ -816,7 +851,7 @@ plotsGrid.addEventListener("pointerdown", (e) => {
   if (current === 255) return; // can't paint on non-farm cells
 
   let v;
-  if (clearMode) {
+  if (isClearMode()) {
     v = 0;
   } else if (selectedPlotId) {
     v = selectedPlotId;
@@ -850,7 +885,7 @@ function plotsBrush(el) {
   if (current === 255) return;
 
   let v;
-  if (clearMode) {
+  if (isClearMode()) {
     v = 0;
   } else if (selectedPlotId) {
     v = selectedPlotId;
@@ -891,9 +926,42 @@ const historyTree = document.getElementById("history-tree");
 const openSuggestions = document.getElementById("open-suggestions");
 const editFarmBtn = document.getElementById("edit-farm-btn");
 const editPlotsBtn = document.getElementById("edit-plots-btn");
+const mainBgImg = document.getElementById("main-bg-img");
+const mainBgControls = document.getElementById("main-bg-controls");
+const mainBgToggle = document.getElementById("main-bg-toggle");
+const mainBgOpacityRow = document.getElementById("main-bg-opacity-row");
+const mainBgOpacity = document.getElementById("main-bg-opacity");
+
+function updateMainGridCellOpacity() {
+  const opacity = state.bgDataUrl && state.mainBgVisible ? Math.max(0.08, state.bgOpacity / 100) : 1;
+  mainGrid.style.setProperty("--cell-opacity", String(opacity));
+}
+
+function syncMainBackgroundControls() {
+  const hasBg = Boolean(state.bgDataUrl);
+  if (mainBgControls) mainBgControls.hidden = !hasBg;
+  if (!hasBg) state.mainBgVisible = false;
+  if (mainBgToggle) mainBgToggle.textContent = state.mainBgVisible ? "Hide Background" : "Show Background";
+  if (mainBgOpacityRow) mainBgOpacityRow.hidden = !hasBg || !state.mainBgVisible;
+  if (mainBgOpacity) mainBgOpacity.value = state.bgOpacity;
+
+  if (mainBgImg) {
+    if (hasBg && state.mainBgVisible) {
+      mainBgImg.src = state.bgDataUrl;
+      mainBgImg.style.display = "block";
+      mainBgImg.style.opacity = 1;
+      mainBgImg.style.width = state.bgImgWidth + "px";
+      mainBgImg.style.height = "auto";
+    } else {
+      mainBgImg.style.display = "none";
+    }
+  }
+  updateMainGridCellOpacity();
+}
 
 function renderMainGrid(snapshot = null) {
   setGridLayout(mainGrid);
+  syncMainBackgroundControls();
   mainGrid.innerHTML = "";
 
   for (let r = 0; r < state.height; r++) {
@@ -934,6 +1002,23 @@ function renderMainGrid(snapshot = null) {
       mainGrid.appendChild(cell);
     }
   }
+}
+
+if (mainBgToggle) {
+  mainBgToggle.addEventListener("click", () => {
+    state.mainBgVisible = !state.mainBgVisible;
+    syncMainBackgroundControls();
+  });
+}
+
+if (mainBgOpacity) {
+  mainBgOpacity.addEventListener("input", () => {
+    state.bgOpacity = parseInt(mainBgOpacity.value);
+    if (bgOpacitySlider) bgOpacitySlider.value = state.bgOpacity;
+    syncMainBackgroundControls();
+    updateGridCellOpacity(farmAreaGrid);
+    updateGridCellOpacity(plotsGrid);
+  });
 }
 
 function updatePlotNotes(snapshot = null) {
@@ -1319,11 +1404,11 @@ function updateSuggestionsGrid() {
 
   const year = currentPlan ? currentPlan.year : (parseInt(planYearInput.value) || new Date().getFullYear());
   const d = dayToDate(+suggestionsSlider.value, year);
-  suggestionsDate.textContent = fmtDate(d);
+  suggestionsDate.textContent = isoDate(d);
 
   // Update slider gradient (green for past, black for future)
   const pct = (suggestionsSlider.value / 364) * 100;
-  suggestionsSlider.style.background = `linear-gradient(to right, #408E53 0%, #408E53 ${pct}%, #222 ${pct}%, #222 100%)`;
+  suggestionsSlider.style.background = `linear-gradient(to right, #408E53 0%, #408E53 ${pct}%, #d9e3dc ${pct}%, #d9e3dc 100%)`;
 
   let snap = null;
   if (currentPlan && currentPlan.timeline) {
@@ -1400,6 +1485,7 @@ downloadFarmBtn.addEventListener("click", async () => {
       cellSize: state.cellSize,
       bgOpacity: state.bgOpacity,
       bgImgWidth: state.bgImgWidth,
+      mainBgVisible: state.mainBgVisible,
       selectedPlants,
       plotMeta,
       selectedPlotId,
@@ -1408,7 +1494,7 @@ downloadFarmBtn.addEventListener("click", async () => {
     const blob = await fetchBlobWithTimeout("/api/export", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ metadata, grid }),
+      body: JSON.stringify({ metadata, grid, background: state.bgDataUrl }),
     }, 30000);
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1440,6 +1526,7 @@ uploadFarmInput.addEventListener("change", async () => {
       if (meta.cellSize) state.cellSize = meta.cellSize;
       if (meta.bgOpacity !== undefined) state.bgOpacity = meta.bgOpacity;
       if (meta.bgImgWidth) state.bgImgWidth = meta.bgImgWidth;
+      if (meta.mainBgVisible !== undefined) state.mainBgVisible = meta.mainBgVisible;
       if (meta.selectedPlants) selectedPlants = meta.selectedPlants;
       if (meta.selectedPlotId) selectedPlotId = meta.selectedPlotId;
       if (meta.plotMeta) plotMeta = meta.plotMeta;
@@ -1450,8 +1537,13 @@ uploadFarmInput.addEventListener("change", async () => {
       for (const id of Object.keys(plots)) ensurePlotMeta(Number(id));
 
       await fetchHistory();
-      renderMainGrid();
-      renderHistoryTree();
+      if (hasPlotCells()) {
+        showPage("page-main");
+      } else if (hasFarmCells()) {
+        showPage("page-plots");
+      } else {
+        showPage("page-farm-area");
+      }
       fileStatus.textContent = "Imported!";
     } catch (e) {
       fileStatus.textContent = `Error: ${e.message}`;
@@ -1461,12 +1553,72 @@ uploadFarmInput.addEventListener("change", async () => {
   uploadFarmInput.value = "";
 });
 
+function rerenderActivePage() {
+  const active = document.querySelector(".page.active");
+  if (!active) return;
+  showPage(active.id);
+}
+
+function setCellSize(size) {
+  state.cellSize = Math.max(16, Math.min(80, size));
+  const input = document.getElementById("cell-size");
+  if (input) input.value = state.cellSize;
+  rerenderActivePage();
+}
+
+function setRadioValue(name, value) {
+  const radio = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (radio) {
+    radio.checked = true;
+    radio.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+}
+
+function selectEditBrush() {
+  const active = document.querySelector(".page.active");
+  if (!active) return;
+  if (active.id === "page-farm-area") {
+    setRadioValue("shape-tool", "brush");
+    setRadioValue("shape-paint", "farm");
+  } else if (active.id === "page-plots") {
+    setRadioValue("plot-tool", "brush");
+  }
+}
+
+function selectEraserBrush() {
+  const active = document.querySelector(".page.active");
+  if (!active) return;
+  if (active.id === "page-farm-area") {
+    setRadioValue("shape-tool", "brush");
+    setRadioValue("shape-paint", "not-farm");
+  } else if (active.id === "page-plots") {
+    setRadioValue("plot-tool", "clear");
+  }
+}
+
+function setupCanvasTools() {
+  const zoomIn = document.getElementById("tool-zoom-in");
+  const zoomOut = document.getElementById("tool-zoom-out");
+  const preview = document.getElementById("tool-preview");
+  const edit = document.getElementById("tool-edit");
+  const layers = document.getElementById("tool-layers");
+  const download = document.getElementById("tool-download");
+
+  if (zoomIn) zoomIn.addEventListener("click", () => setCellSize(state.cellSize + 4));
+  if (zoomOut) zoomOut.addEventListener("click", () => setCellSize(state.cellSize - 4));
+  if (preview) preview.addEventListener("click", () => showPage("page-main"));
+  if (edit) edit.addEventListener("click", selectEditBrush);
+  if (layers) layers.addEventListener("click", selectEraserBrush);
+  if (download) download.addEventListener("click", () => downloadFarmBtn.click());
+}
+
 // ===================================================================
 // Initialization
 // ===================================================================
 
 (async () => {
   injectIcons();
+  setupCanvasTools();
   await fetchGrid();
   await fetchPlants();
   await fetchHistory();
@@ -1489,11 +1641,10 @@ uploadFarmInput.addEventListener("change", async () => {
   }
 
   // Always show start page, but offer resume if there's existing data
-  const plots = getPlotInfo();
-  const hasFarmCells = state.cells.some(row => row.some(v => v !== 255));
-  const hasPlots = Object.keys(plots).length > 0;
+  const hasPlots = hasPlotCells();
+  const hasAnyFarmCells = hasFarmCells();
 
-  if (hasPlots || hasFarmCells) {
+  if (hasPlots || hasAnyFarmCells) {
     const resumeRow = document.getElementById("resume-row");
     const resumeBtn = document.getElementById("resume-farm-btn");
     resumeRow.style.display = "";
