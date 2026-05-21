@@ -332,7 +332,19 @@ def get_background_data_url() -> str | None:
 # .farm file helpers  (ZIP containing grid.csv, metadata.json, image)
 # -------------------------------------------------------------------
 
-def export_farm(metadata: dict, grid: dict | None = None) -> bytes:
+def _decode_data_url(data_url: str) -> tuple[bytes, str]:
+    """Decode a data URL and return image bytes plus a matching filename."""
+    header, b64 = data_url.split(",", 1)
+    mime = header[5:].split(";", 1)[0] if header.startswith("data:") else "image/png"
+    ext = ".png"
+    for candidate_ext, candidate_mime in _MIME_FOR_EXT.items():
+        if candidate_mime == mime:
+            ext = candidate_ext
+            break
+    return base64.b64decode(b64), f"background{ext}"
+
+
+def export_farm(metadata: dict, grid: dict | None = None, background: str | None = None) -> bytes:
     """Create a .farm ZIP archive in memory and return the raw bytes."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -351,10 +363,14 @@ def export_farm(metadata: dict, grid: dict | None = None) -> bytes:
         # 2. metadata.json
         zf.writestr("metadata.json", json.dumps(metadata, indent=2))
 
-        # 3. background image (if present)
-        with _bg_lock:
-            if _bg_data is not None:
-                zf.writestr(_bg_filename, _bg_data)
+        # 3. background image (prefer the current client copy, if provided)
+        if background:
+            bg_data, bg_filename = _decode_data_url(background)
+            zf.writestr(bg_filename, bg_data)
+        else:
+            with _bg_lock:
+                if _bg_data is not None:
+                    zf.writestr(_bg_filename, _bg_data)
 
     return buf.getvalue()
 
@@ -452,7 +468,7 @@ class Handler(SimpleHTTPRequestHandler):
 
             # Export returns binary, not JSON
             if path == "/api/export":
-                data = export_farm(body.get("metadata", {}), body.get("grid"))
+                data = export_farm(body.get("metadata", {}), body.get("grid"), body.get("background"))
                 return self._binary(data, "application/zip", "farm.farm")
 
             result = self._route(path, body)
