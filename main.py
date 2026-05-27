@@ -1,4 +1,4 @@
-"""Farm planting tool — demonstration and entry point.
+"""Farm planting tool - demonstration and entry point.
 
 Loads the farm grid from CSV, runs the time-aware planner in bootstrap
 mode, and displays the resulting timeline with monthly snapshots.
@@ -24,6 +24,13 @@ from farm import (
 from plantCompatibility import compatible_plants, incompatible_plants
 from plantPlantTime import planting_data
 
+DEMO_YEAR = 2026
+DEMO_SELECTED_PLANTS = ["Tomatoes", "Corn", "Onions", "Cucumbers", "Lettuce", "Radish"]
+SNAPSHOT_DATE_COLUMN_WIDTH = 12
+SNAPSHOT_PLOT_COLUMN_WIDTH = 14
+MATRIX_COLUMN_WIDTH = 13
+MATRIX_LABEL_LENGTH = 11
+
 
 # -------------------------------------------------------------------
 # Display helpers
@@ -32,7 +39,7 @@ from plantPlantTime import planting_data
 def display_timeline(plan: dict):
     """Pretty-print the timeline plan."""
     print(f"\n{'=' * 60}")
-    print(f"  Farm Planting Plan — {plan['year']}  (mode: {plan['mode']})")
+    print(f"  Farm Planting Plan - {plan['year']}  (mode: {plan['mode']})")
     print(f"{'=' * 60}")
 
     print(f"\nSelected plants (ranked): {', '.join(plan['selected_plants'])}")
@@ -72,11 +79,8 @@ def display_snapshots(timeline: FarmTimeline, grid: FarmGrid, year: int):
     print("(what is growing in each plot on the 1st of each month)\n")
 
     plot_ids = grid.get_plot_ids()
-    col_w = 14
-
-    # Header
-    header = "Date".ljust(12) + "".join(
-        f"Plot {pid}".ljust(col_w) for pid in plot_ids
+    header = "Date".ljust(SNAPSHOT_DATE_COLUMN_WIDTH) + "".join(
+        f"Plot {pid}".ljust(SNAPSHOT_PLOT_COLUMN_WIDTH) for pid in plot_ids
     )
     print(header)
     print("-" * len(header))
@@ -84,27 +88,28 @@ def display_snapshots(timeline: FarmTimeline, grid: FarmGrid, year: int):
     for month in range(1, 13):
         d = date(year, month, 1)
         snap = timeline.snapshot(d)
-        row = d.strftime("%b %d").ljust(12)
+        row = d.strftime("%b %d").ljust(SNAPSHOT_DATE_COLUMN_WIDTH)
         for pid in plot_ids:
             plant = snap.get(pid)
-            row += (plant or "--").ljust(col_w)
+            row += (plant or "--").ljust(SNAPSHOT_PLOT_COLUMN_WIDTH)
         print(row)
     print()
 
 
 def display_compat_matrix(plants: list[str], compat: PlantCompatibilityIndex):
     """Print a compatibility cross-reference for selected plants."""
-    col_w = 13
-    header = "".ljust(col_w) + "".join(p[:11].ljust(col_w) for p in plants)
+    header = "".ljust(MATRIX_COLUMN_WIDTH) + "".join(
+        p[:MATRIX_LABEL_LENGTH].ljust(MATRIX_COLUMN_WIDTH) for p in plants
+    )
     print(header)
     for pa in plants:
-        row = pa[:11].ljust(col_w)
+        row = pa[:MATRIX_LABEL_LENGTH].ljust(MATRIX_COLUMN_WIDTH)
         for pb in plants:
             if pa == pb:
-                row += "--".ljust(col_w)
+                row += "--".ljust(MATRIX_COLUMN_WIDTH)
             else:
                 s = compat.check_compatibility(pa, pb)
-                row += f"{s:+d}".ljust(col_w)
+                row += f"{s:+d}".ljust(MATRIX_COLUMN_WIDTH)
         print(row)
 
 
@@ -115,7 +120,7 @@ def display_compat_matrix(plants: list[str], compat: PlantCompatibilityIndex):
 def main():
     data_dir = os.path.join(_PROJECT_ROOT, "data")
     grid_path = os.path.join(data_dir, "test_farm.csv")
-    plan_path = os.path.join(data_dir, "plan_2026.json")
+    plan_path = os.path.join(data_dir, f"plan_{DEMO_YEAR}.json")
     history_path = os.path.join(data_dir, "history.json")
 
     # ---- 1. Load the farm grid ----
@@ -138,8 +143,8 @@ def main():
     planner = FarmPlanner(grid, compat_index, planting_data, growth_durations)
 
     # ---- 3. Run bootstrap planning ----
-    selected = ["Tomatoes", "Corn", "Onions", "Cucumbers", "Lettuce", "Radish"]
-    year = 2026
+    selected = DEMO_SELECTED_PLANTS
+    year = DEMO_YEAR
     print(f"\nUser-selected plants (ranked): {selected}")
     print("Running time-aware planner (bootstrap mode)...")
 

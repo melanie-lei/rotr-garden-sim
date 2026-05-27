@@ -38,6 +38,7 @@ from farm import (
     load_grid_csv,
     save_grid_csv,
     save_plan_json,
+    save_history_json,
     load_history_json,
 )
 from plantCompatibility import compatible_plants, incompatible_plants
@@ -48,6 +49,10 @@ _DATA_DIR = os.path.join(_PROJECT_ROOT, "data")
 _FIGMA_DIR = os.path.join(_PROJECT_ROOT, "figmaFiles")
 _DEFAULT_GRID_PATH = os.path.join(_DATA_DIR, "test_farm.csv")
 _HISTORY_PATH = os.path.join(_DATA_DIR, "history.json")
+_DEFAULT_PORT = 8000
+_DEFAULT_GRID_SIZE = 10
+_DEFAULT_PLAN_YEAR = 2026
+_PAINT_CHUNK_SIZE = 2000
 
 # Shared planner infrastructure (read-only after init)
 COMPAT_INDEX = PlantCompatibilityIndex(compatible_plants, incompatible_plants)
@@ -88,7 +93,7 @@ class GridState:
         if os.path.exists(_DEFAULT_GRID_PATH):
             self._grid = load_grid_csv(_DEFAULT_GRID_PATH)
         else:
-            self._grid = FarmGrid(width=10, height=10)
+            self._grid = FarmGrid(width=_DEFAULT_GRID_SIZE, height=_DEFAULT_GRID_SIZE)
 
     def get_state(self) -> dict:
         with self._lock:
@@ -120,11 +125,10 @@ class GridState:
         default = None if value is None else _coerce(value)
         if not cells:
             return {"ok": True}
-        chunk_size = 2000
-        for i in range(0, len(cells), chunk_size):
+        for i in range(0, len(cells), _PAINT_CHUNK_SIZE):
             with self._lock:
                 g = self._grid
-                for cell in cells[i:i + chunk_size]:
+                for cell in cells[i:i + _PAINT_CHUNK_SIZE]:
                     r, c = int(cell.get("row", -1)), int(cell.get("col", -1))
                     if not (0 <= r < g.height and 0 <= c < g.width):
                         continue
@@ -138,21 +142,19 @@ class GridState:
         value = _coerce(value)
         with self._lock:
             g = self._grid
-            if not (0 <= row < g.height and 0 <= col < g.width):
-                return self.get_state()
-            target = g.cells[row][col]
-            if target == value:
-                return self.get_state()
-            q: deque[tuple[int, int]] = deque([(row, col)])
-            g.cells[row][col] = value
-            while q:
-                r, c = q.popleft()
-                for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    nr, nc = r + dr, c + dc
-                    if 0 <= nr < g.height and 0 <= nc < g.width:
-                        if g.cells[nr][nc] == target:
-                            g.cells[nr][nc] = value
-                            q.append((nr, nc))
+            if 0 <= row < g.height and 0 <= col < g.width:
+                target = g.cells[row][col]
+                if target != value:
+                    q: deque[tuple[int, int]] = deque([(row, col)])
+                    g.cells[row][col] = value
+                    while q:
+                        r, c = q.popleft()
+                        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                            nr, nc = r + dr, c + dc
+                            if 0 <= nr < g.height and 0 <= nc < g.width:
+                                if g.cells[nr][nc] == target:
+                                    g.cells[nr][nc] = value
+                                    q.append((nr, nc))
         return self.get_state()
 
     def auto_assign(self) -> dict:
@@ -170,7 +172,7 @@ class GridState:
             for r in range(g.height):
                 for c in range(g.width):
                     v = g.cells[r][c]
-                    if 1 <= v <= 254:
+                    if _is_plot_id(v):
                         queue.append((r, c, v))
 
             while queue:
@@ -178,7 +180,7 @@ class GridState:
                 for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                     nr, nc = r + dr, c + dc
                     if 0 <= nr < g.height and 0 <= nc < g.width:
-                        if g.cells[nr][nc] == 0:
+                        if g.cells[nr][nc] == FarmGrid.UNASSIGNED:
                             g.cells[nr][nc] = pid
                             queue.append((nr, nc, pid))
 
@@ -188,15 +190,15 @@ class GridState:
             for r in range(g.height):
                 for c in range(g.width):
                     v = g.cells[r][c]
-                    if 1 <= v <= 254:
+                    if _is_plot_id(v):
                         plot_cells.append((r, c, v))
-                    elif v == 0:
+                    elif v == FarmGrid.UNASSIGNED:
                         unassigned.append((r, c))
 
             if unassigned and plot_cells:
                 for ur, uc in unassigned:
                     best_dist = float("inf")
-                    best_pid = 1
+                    best_pid = FarmGrid.UNASSIGNED + 1
                     for pr, pc, pid in plot_cells:
                         d = abs(ur - pr) + abs(uc - pc)
                         if d < best_dist:
@@ -205,7 +207,7 @@ class GridState:
                     g.cells[ur][uc] = best_pid
             elif unassigned and not plot_cells:
                 for ur, uc in unassigned:
-                    g.cells[ur][uc] = 1
+                    g.cells[ur][uc] = FarmGrid.UNASSIGNED + 1
 
         return self.get_state()
 
@@ -230,7 +232,11 @@ def _coerce(value: int) -> int:
         value = int(value)
     except (TypeError, ValueError):
         return FarmGrid.UNASSIGNED
-    return max(0, min(255, value))
+    return max(FarmGrid.UNASSIGNED, min(FarmGrid.INVALID, value))
+
+
+def _is_plot_id(value: int) -> bool:
+    return FarmGrid.UNASSIGNED < value < FarmGrid.INVALID
 
 
 def _normalize_cells(cells) -> list[list[int]] | None:
@@ -286,8 +292,19 @@ def run_plan(grid: FarmGrid, plants: list[str], year: int,
 
     plan_path = os.path.join(_DATA_DIR, f"plan_{year}.json")
     save_plan_json(plan, plan_path)
+    record_plan_history(plan)
 
     return plan
+
+
+def record_plan_history(plan: dict) -> None:
+    """Store this plan in history, replacing any previous plan for the year."""
+    history = [
+        existing for existing in load_history_json(_HISTORY_PATH)
+        if existing.get("year") != plan.get("year")
+    ]
+    history.append(plan)
+    save_history_json(history, _HISTORY_PATH)
 
 
 def get_compatibility(plants: list[str]) -> dict:
@@ -344,7 +361,11 @@ def _decode_data_url(data_url: str) -> tuple[bytes, str]:
     return base64.b64decode(b64), f"background{ext}"
 
 
-def export_farm(metadata: dict, grid: dict | None = None, background: str | None = None) -> bytes:
+def export_farm(
+    metadata: dict,
+    grid: dict | None = None,
+    background: str | None = None,
+) -> bytes:
     """Create a .farm ZIP archive in memory and return the raw bytes."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -468,7 +489,11 @@ class Handler(SimpleHTTPRequestHandler):
 
             # Export returns binary, not JSON
             if path == "/api/export":
-                data = export_farm(body.get("metadata", {}), body.get("grid"), body.get("background"))
+                data = export_farm(
+                    body.get("metadata", {}),
+                    body.get("grid"),
+                    body.get("background"),
+                )
                 return self._binary(data, "application/zip", "farm.farm")
 
             result = self._route(path, body)
@@ -483,7 +508,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _route(self, path: str, body: dict) -> dict:
         if path == "/api/grid":
             return GRID_STATE.new_grid(
-                body.get("width", 10), body.get("height", 10),
+                body.get("width", _DEFAULT_GRID_SIZE), body.get("height", _DEFAULT_GRID_SIZE),
                 body.get("fill", FarmGrid.INVALID))
         if path == "/api/paint":
             GRID_STATE.paint_cells(body.get("cells", []),
@@ -504,7 +529,7 @@ class Handler(SimpleHTTPRequestHandler):
             return run_plan(
                 grid,
                 body.get("plants", []),
-                int(body.get("year", 2026)),
+                int(body.get("year", _DEFAULT_PLAN_YEAR)),
                 int(body.get("start_month", 1)))
         if path == "/api/compatibility":
             return get_compatibility(body.get("plants", []))
@@ -550,7 +575,7 @@ class Handler(SimpleHTTPRequestHandler):
 # -------------------------------------------------------------------
 
 def main() -> None:
-    port = int(os.environ.get("PORT", "8000"))
+    port = int(os.environ.get("PORT", str(_DEFAULT_PORT)))
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"Farm planner running on http://localhost:{port}")
     server.serve_forever()

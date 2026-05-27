@@ -1,10 +1,10 @@
-"""Farm planting planner — time-aware scheduling with succession planting.
+"""Farm planting planner - time-aware scheduling with succession planting.
 
 Given a ranked list of plants the user wants to grow, the planner:
 
 1.  Assigns each plant to a (plot, time-window) slot so that every
     selected plant gets grown if physically possible.
-2.  Respects planting-window data (transplant / direct-sow only —
+2.  Respects planting-window data (transplant / direct-sow only;
     greenhouse starts are ignored since they don't occupy plot space).
 3.  Allows succession planting: short-season crops free their plot
     for a follow-up crop later in the year.
@@ -25,6 +25,12 @@ from datetime import date, timedelta
 from .calendar_utils import parse_planting_windows
 from .timeline import FarmTimeline
 
+_COMPATIBLE_SCORE = 1
+_INCOMPATIBLE_SCORE = -3
+_DEFAULT_DURATION_DAYS = 90
+_SEASON_END_MONTH = 12
+_SEASON_END_DAY = 15
+
 
 # -----------------------------------------------------------------------
 # Plant-name normalisation
@@ -38,16 +44,16 @@ def normalize_plant_name(name: str) -> str:
     """
     name = name.strip().lower()
     if name.endswith("ies") and len(name) > 4:
-        return name[:-3] + "y"       # strawberries → strawberry
+        return name[:-3] + "y"       # strawberries -> strawberry
     if name.endswith("oes") and len(name) > 4:
-        return name[:-2]             # tomatoes → tomato
+        return name[:-2]             # tomatoes -> tomato
     if (
         name.endswith("s")
         and not name.endswith("ss")
         and not name.endswith("us")
         and len(name) > 3
     ):
-        return name[:-1]             # carrots → carrot
+        return name[:-1]             # carrots -> carrot
     return name
 
 
@@ -88,13 +94,13 @@ class PlantCompatibilityIndex:
         key_b = self._resolve(plant_b)
 
         if key_a in self._compatible and self._contains(plant_b, self._compatible[key_a]):
-            score += 1
+            score += _COMPATIBLE_SCORE
         if key_b in self._compatible and self._contains(plant_a, self._compatible[key_b]):
-            score += 1
+            score += _COMPATIBLE_SCORE
         if key_a in self._incompatible and self._contains(plant_b, self._incompatible[key_a]):
-            score -= 3
+            score += _INCOMPATIBLE_SCORE
         if key_b in self._incompatible and self._contains(plant_a, self._incompatible[key_b]):
-            score -= 3
+            score += _INCOMPATIBLE_SCORE
         return score
 
     def get_compatible(self, plant: str) -> list[str]:
@@ -107,9 +113,6 @@ class PlantCompatibilityIndex:
 # -----------------------------------------------------------------------
 # Time-aware planner
 # -----------------------------------------------------------------------
-
-_DEFAULT_DURATION = 90
-
 
 class FarmPlanner:
     """Assigns plants to (plot, time-window) slots with succession planting.
@@ -141,7 +144,7 @@ class FarmPlanner:
         """Build a full-year planting plan (bootstrap mode).
 
         Args:
-            selected_plants: Ranked list — earlier = higher priority.
+            selected_plants: Ranked list; earlier means higher priority.
             year:            Calendar year to plan for.
             start_month:     Earliest month to consider (default January).
 
@@ -262,7 +265,7 @@ class FarmPlanner:
             return []
 
         season_start = date(year, start_month, 1)
-        season_end = date(year, 12, 15)
+        season_end = date(year, _SEASON_END_MONTH, _SEASON_END_DAY)
         options: list[dict] = []
 
         for w in windows:
@@ -385,7 +388,7 @@ class FarmPlanner:
         key = self._growth_name_map.get(normalize_plant_name(plant))
         if key:
             return self.growth_durations[key]
-        return _DEFAULT_DURATION
+        return _DEFAULT_DURATION_DAYS
 
     def _resolve_planting_key(self, plant: str) -> str:
         if plant in self.planting_data:

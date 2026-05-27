@@ -1,7 +1,7 @@
 """Save and load farm grids and planting plans.
 
 Grid format (CSV):
-    Plain matrix — one row per line, comma-separated integer values.
+    Plain matrix: one row per line, comma-separated integer values.
     This is deliberately simple so it can be opened in any spreadsheet tool.
 
 Plan format (JSON):
@@ -14,6 +14,8 @@ import json
 import os
 
 from .grid import FarmGrid
+
+HISTORY_LIMIT = 4
 
 
 # ---------------------------------------------------------------------------
@@ -63,8 +65,7 @@ def load_plan_json(filepath: str) -> dict:
 
 def save_history_json(plans: list[dict], filepath: str):
     """Persist a list of yearly plans (max 4 years kept)."""
-    # Keep only the most recent 4 years
-    plans = sorted(plans, key=lambda p: p.get("year", 0))[-4:]
+    plans = sorted(plans, key=lambda p: p.get("year", 0))[-HISTORY_LIMIT:]
     os.makedirs(os.path.dirname(filepath) or ".", exist_ok=True)
     with open(filepath, "w") as f:
         json.dump({"plans": plans}, f, indent=2, default=str)

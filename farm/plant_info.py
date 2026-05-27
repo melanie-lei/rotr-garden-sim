@@ -4,7 +4,7 @@ Each value is the number of days a plant occupies its plot from the
 moment it goes into the ground (transplant or direct sow) until the
 plot can be cleared and prepped for the next crop.
 
-These are rough averages — actual times vary by cultivar, climate, and
+These are rough averages; actual times vary by cultivar, climate, and
 growing conditions.  Perennials are marked with 365 (full-season
 occupation) since they don't free their plot within a single year.
 """

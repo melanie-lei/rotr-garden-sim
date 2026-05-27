@@ -3,12 +3,14 @@
 The farm is modeled as a 2D grid of cells. Each cell holds an integer value:
   - 255 (INVALID):    Outside the farm boundary (not plantable space)
   - 0   (UNASSIGNED): Valid farm space not yet assigned to a plot
-  - 1-254:            Plot ID — a contiguous region the user has defined
+  - 1-254:            Plot ID for a contiguous region the user has defined
 
 This allows irregular farm shapes to be represented naturally: only the
 cells the user "paints" as valid become part of the working area, while
 everything else stays 255.
 """
+
+DIRECTIONS_4 = ((-1, 0), (1, 0), (0, -1), (0, 1))
 
 
 class FarmGrid:
@@ -22,6 +24,7 @@ class FarmGrid:
 
     INVALID = 255
     UNASSIGNED = 0
+    FIRST_PLOT_ID = 1
 
     def __init__(self, width: int, height: int):
         """Create a grid filled entirely with INVALID cells."""
@@ -38,7 +41,7 @@ class FarmGrid:
         """Create a FarmGrid from an existing 2D list of integers.
 
         Args:
-            matrix: list[list[int]] — each inner list is one row.
+            matrix: list[list[int]], one inner list per row.
 
         Returns:
             A new FarmGrid instance.
@@ -92,12 +95,18 @@ class FarmGrid:
 
     def get_plot_ids(self):
         """Return a sorted list of unique plot IDs (excludes INVALID and UNASSIGNED)."""
-        ids = set()
-        for row in self.cells:
-            for v in row:
-                if v != self.INVALID and v != self.UNASSIGNED:
-                    ids.add(v)
+        ids = {
+            value
+            for row in self.cells
+            for value in row
+            if self.is_plot_id(value)
+        }
         return sorted(ids)
+
+    @classmethod
+    def is_plot_id(cls, value: int) -> bool:
+        """True for user-created plot IDs."""
+        return cls.FIRST_PLOT_ID <= value < cls.INVALID
 
     def get_adjacent_plots(self, plot_id: int):
         """Return the set of plot IDs that share an edge with *plot_id*.
@@ -106,15 +115,11 @@ class FarmGrid:
         """
         adjacent = set()
         for r, c in self.get_plot_cells(plot_id):
-            for dr, dc in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            for dr, dc in DIRECTIONS_4:
                 nr, nc = r + dr, c + dc
                 if 0 <= nr < self.height and 0 <= nc < self.width:
                     neighbor = self.cells[nr][nc]
-                    if (
-                        neighbor != self.INVALID
-                        and neighbor != self.UNASSIGNED
-                        and neighbor != plot_id
-                    ):
+                    if self.is_plot_id(neighbor) and neighbor != plot_id:
                         adjacent.add(neighbor)
         return adjacent
 
@@ -145,6 +150,6 @@ class FarmGrid:
         for row in self.cells:
             parts = []
             for v in row:
-                parts.append("." .rjust(w) if v == self.INVALID else str(v).rjust(w))
+                parts.append(".".rjust(w) if v == self.INVALID else str(v).rjust(w))
             lines.append(" ".join(parts))
         return "\n".join(lines)

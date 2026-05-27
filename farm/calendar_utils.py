@@ -2,14 +2,14 @@
 to real calendar dates.
 
 The planting data uses floats to encode months:
-    1.0  → January 1
-    1.5  → January 15   (mid-month)
-    5.5  → May 15
-    13.0 → December 31  (special overflow for garlic, etc.)
+    1.0  -> January 1
+    1.5  -> January 15   (mid-month)
+    5.5  -> May 15
+    13.0 -> December 31  (special overflow for garlic, etc.)
 
 Planting windows come as flat lists of pairs:
-    [start1, end1]                  — one window
-    [start1, end1, start2, end2]    — two windows (e.g. spring + fall)
+    [start1, end1]                  - one window
+    [start1, end1, start2, end2]    - two windows (e.g. spring + fall)
 """
 
 import calendar
@@ -92,9 +92,9 @@ def get_best_planting_method(plant_name: str, planting_data: dict, year: int):
     """Pick the single best planting window for a plant.
 
     Priority order:
-        1. transplant — implies starting indoors then moving outside
-        2. direct_sow — simplest outdoor method
-        3. start      — indoor-only (less ideal without a transplant step)
+        1. transplant - implies starting indoors then moving outside
+        2. direct_sow - simplest outdoor method
+        3. start      - indoor-only (less ideal without a transplant step)
 
     Returns a window dict or ``None`` if no data is available.
     """
