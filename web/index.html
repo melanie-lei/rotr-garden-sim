@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=figma-align-8" />
+    <link rel="stylesheet" href="styles.css?v=cleanup-1" />
   </head>
   <body>
 
@@ -43,7 +43,7 @@
         </div>
 
         <div class="start-footer">
-          <div id="resume-row" class="start-row" style="display:none">
+          <div id="resume-row" class="start-row" hidden>
             <button id="resume-farm-btn" class="btn btn-outline btn-sm">Resume Last Farm</button>
           </div>
           <button id="start-btn" class="btn btn-proceed">start</button>
@@ -96,7 +96,7 @@
             <h3 class="control-label">Background Image</h3>
             <button id="bg-upload-btn" class="btn btn-sm btn-outline">Upload Image</button>
             <input id="bg-file-input" type="file" accept="image/*" hidden />
-            <button id="bg-clear-btn" class="btn btn-sm btn-danger" style="display:none">Remove</button>
+            <button id="bg-clear-btn" class="btn btn-sm btn-danger" hidden>Remove</button>
             <div class="hint">Or paste an image (Ctrl+V)</div>
             <label class="range-label">Grid Opacity <input id="bg-opacity" type="range" min="0" max="100" value="30" class="range-input" /></label>
             <label class="range-label">Width <input id="bg-width" type="range" min="50" max="2000" value="400" class="range-input" /> <span id="bg-width-val">400px</span></label>
@@ -126,7 +126,7 @@
       <div class="page-top plots-top">
         <div class="logo-small" id="logo-plots"></div>
         <span class="page-top-title">Plot Delineation</span>
-        <button id="back-to-farm-area" class="btn btn-sm btn-outline" style="margin-left:auto">Back to Farm Area</button>
+        <button id="back-to-farm-area" class="btn btn-sm btn-outline">Back to Farm Area</button>
       </div>
       <div class="page-body plots-body">
         <div class="plots-sidebar">
@@ -138,7 +138,7 @@
               Add New Plot
             </button>
           </div>
-          <div class="control-group" style="margin-top:8px">
+          <div class="control-group control-group-extra">
             <h3 class="control-label">Paint Tool</h3>
             <div class="row">
               <label class="radio-label"><input type="radio" name="plot-tool" value="brush" checked /> Brush</label>
@@ -235,7 +235,7 @@
             <button id="add-plant-btn" class="btn btn-primary btn-sm">Add Plant</button>
             <h3 class="sidebar-subtitle">Selected Plants <small>(drag to reorder)</small></h3>
             <div id="plant-list" class="plant-list"></div>
-            <div class="control-group" style="margin-top:8px">
+            <div class="control-group control-group-extra">
               <h3 class="control-label">Settings</h3>
               <div class="row">
                 <label class="inline-label">Year <input id="plan-year" type="number" min="2020" max="2100" value="2026" class="input-sm" /></label>
@@ -251,7 +251,7 @@
                 </select>
               </label>
             </div>
-            <button id="run-planner-btn" class="btn btn-primary" style="margin-top:auto">
+            <button id="run-planner-btn" class="btn btn-primary">
               Run Planner
             </button>
             <div id="plan-status" class="plan-status"></div>
@@ -264,7 +264,7 @@
               </div>
             </div>
             <!-- Results (shown after planner runs) -->
-            <div id="results-section" class="results-section" style="display:none">
+            <div id="results-section" class="results-section" hidden>
               <h3 class="results-heading">Plan Results</h3>
               <div id="plan-summary" class="plan-summary"></div>
 
@@ -283,7 +283,7 @@
     </div>
 
     <!-- ==================== GLOBAL: .farm file bar ==================== -->
-    <div class="file-bar" id="file-bar" style="display:none">
+    <div class="file-bar" id="file-bar" hidden>
       <button id="download-farm" class="btn btn-outline btn-sm">Download .farm</button>
       <button id="upload-farm-btn" class="btn btn-outline btn-sm">Upload .farm</button>
       <input id="upload-farm-input" type="file" accept=".farm" hidden />
@@ -291,7 +291,7 @@
     </div>
 
     <div class="figma-corner-mark" aria-hidden="true">
-      <img src="rye-mark.svg?v=figma-align-7" alt="" />
+      <img src="rye-mark.svg?v=cleanup-1" alt="" />
     </div>
 
     <div class="figma-tool-stack" aria-label="Canvas tools">
@@ -303,6 +303,6 @@
       <button id="tool-download" class="figma-tool" type="button" title="Download">↓</button>
     </div>
 
-    <script src="app.js?v=figma-align-8"></script>
+    <script src="app.js?v=cleanup-1"></script>
   </body>
 </html>

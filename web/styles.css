@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Farm Planner – RASTERYE Figma design system
+   Farm Planner - RASTERYE Figma design system
    ==========================================================================
    Primary green: #408E53   Accent orange: #FFBB3E
    Plot default colours: #F3534A #FF853E #FFBB3E #3A8844 #43A1BC #9068A9 #F9A5D7
@@ -29,6 +29,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
 body { overflow: hidden; }
 
 /* === Pages (full viewport) === */
@@ -59,7 +60,12 @@ body { overflow: hidden; }
   height: auto;
   flex-shrink: 0;
 }
-.logo-small img, .logo-small svg { width: 100%; height: auto; }
+.logo-small img, .logo-small svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 
 /* === Buttons === */
 
@@ -95,7 +101,7 @@ body { overflow: hidden; }
   cursor: default;
 }
 
-/* Orange CTA — the "start"/proceed action from the Figma design */
+/* Orange CTA for the start/proceed action from the Figma design */
 .btn-accent {
   background: var(--orange);
   color: var(--text);
@@ -176,6 +182,10 @@ body { overflow: hidden; }
   background: var(--bg);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
+}
+
+.control-group-extra {
+  margin-top: 8px;
 }
 
 .control-label {
@@ -610,6 +620,13 @@ body { overflow: hidden; }
   display: inline-block; padding: 2px 8px; border-radius: 4px;
   font-size: 12px; font-weight: 600; color: #fff;
 }
+.note-date {
+  color: #636e72;
+  font-size: 11px;
+}
+.cell-count {
+  color: #636e72;
+}
 
 .main-top-right {
   grid-column: 2; grid-row: 1;
@@ -809,6 +826,12 @@ body { overflow: hidden; }
   font-size: 12px; color: var(--text-secondary); min-height: 18px;
 }
 
+.empty-message {
+  color: #636e72;
+  font-size: 12px;
+  padding: 8px;
+}
+
 /* === Results section === */
 
 .results-section {
@@ -886,7 +909,7 @@ body { overflow: hidden; }
 }
 
 /* =====================================================================
-   Figma panel headers — green title with a chevron (Notes / Year /
+   Figma panel headers: green title with a chevron (Notes / Year /
    Plot Colours panels in the design)
    ===================================================================== */
 
@@ -911,7 +934,7 @@ body { overflow: hidden; }
 }
 
 /* =====================================================================
-   Figma alignment pass
+   Figma design alignment
    ===================================================================== */
 
 :root {
@@ -1165,7 +1188,7 @@ body {
   position: fixed;
   top: 14px;
   right: 16px;
-  margin-left: 0 !important;
+  margin-left: 0;
   z-index: 60;
 }
 
@@ -1336,7 +1359,7 @@ body {
 
 .plots-sidebar .control-group,
 #plot-paint-hint {
-  margin: 0 !important;
+  margin: 0;
   border: 0;
   border-top: 1.5px solid var(--figma-green);
   padding: 10px 14px;
@@ -1610,8 +1633,7 @@ body {
   }
 }
 
-/* Purpose-specific cleanup: edit pages use the square tool cluster; main keeps
-   its explicit navigation actions visible as actions. */
+/* Page-specific tool visibility */
 .page.active ~ .figma-tool-stack {
   display: none;
 }
@@ -1660,8 +1682,7 @@ body {
   content: none;
 }
 
-/* Figma scale tuning: keep the same composition, but size it for real
-   browser chrome and high-resolution laptop screens. */
+/* Figma-inspired scale tuning for laptop browser windows */
 #page-start {
   justify-content: center;
   padding: 24px 0 56px;
@@ -1793,12 +1814,12 @@ body {
   width: 480px;
 }
 
-/* Current-pass behaviour fixes */
+/* Farm mask and secondary controls */
 #page-plots .cell.invalid,
 #page-main .cell.invalid,
 #page-suggestions .cell.invalid {
-  background: transparent !important;
-  opacity: 0 !important;
+  background: transparent;
+  opacity: 0;
   pointer-events: none;
   outline: 0;
 }
@@ -1905,7 +1926,7 @@ body {
 }
 
 #page-suggestions #run-planner-btn {
-  margin-top: 8px !important;
+  margin-top: 8px;
   min-height: 40px;
   flex-shrink: 0;
   position: relative;
@@ -1914,10 +1935,24 @@ body {
 
 #page-suggestions .suggestions-main {
   height: calc(100vh - 92px);
+  overflow-y: auto;
+  padding-bottom: 36px;
 }
 
 #page-suggestions .suggestions-main .grid-stage {
+  min-height: 0;
+  height: auto;
+  padding-top: 64px;
+  padding-bottom: 32px;
   padding-left: 240px;
+}
+
+#page-suggestions .results-section {
+  position: static;
+  width: min(900px, calc(100vw - 420px));
+  max-height: none;
+  overflow: visible;
+  margin: 0 32px 40px 384px;
 }
 
 /* =====================================================================
